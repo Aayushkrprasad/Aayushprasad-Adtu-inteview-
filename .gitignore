@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+backend/node_modules/
+.aws-sam/
+
+# Environment & secrets
+.env
+.env.local
+*.pem
+*.key
+samconfig.toml
+
+# Expo / RN starter leftovers
+.expo/
+dist/
+web-build/
+
+# Flutter
+mobile/.dart_tool/
+mobile/.packages
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/app/debug/
+mobile/android/app/profile/
+mobile/android/app/release/
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

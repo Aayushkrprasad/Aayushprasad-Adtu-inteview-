@@ -1,0 +1,213 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: CareBook serverless doctor appointment API (Lambda + DynamoDB + S3, zero EC2)
+
+Parameters:
+  DemoJwtSecret:
+    Type: String
+    NoEcho: true
+    Default: change-me-before-deploy-use-32-chars-min
+    Description: HMAC secret used by isolated demo auth mode (replace with Cognito in production)
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 10
+    MemorySize: 256
+    Environment:
+      Variables:
+        DOCTORS_TABLE: !Ref DoctorsTable
+        SLOTS_TABLE: !Ref SlotsTable
+        APPOINTMENTS_TABLE: !Ref AppointmentsTable
+        IDEMPOTENCY_TABLE: !Ref IdempotencyKeysTable
+        PRESCRIPTIONS_BUCKET: !Ref PrescriptionsBucket
+        DEMO_JWT_SECRET: !Ref DemoJwtSecret
+
+Resources:
+  Api:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: Prod
+      Cors:
+        AllowMethods: "'GET,POST,PATCH,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type,Authorization,Idempotency-Key'"
+        AllowOrigin: "'*'"
+
+  DoctorsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: CareBookDoctors
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: doctorId
+          AttributeType: S
+        - AttributeName: specialty
+          AttributeType: S
+      KeySchema:
+        - AttributeName: doctorId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: SpecialtyIndex
+          KeySchema:
+            - AttributeName: specialty
+              KeyType: HASH
+            - AttributeName: doctorId
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  SlotsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: CareBookSlots
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: slotId
+          AttributeType: S
+        - AttributeName: doctorDate
+          AttributeType: S
+        - AttributeName: slot
+          AttributeType: S
+      KeySchema:
+        - AttributeName: slotId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: DoctorDateSlotsIndex
+          KeySchema:
+            - AttributeName: doctorDate
+              KeyType: HASH
+            - AttributeName: slot
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  AppointmentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: CareBookAppointments
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: appointmentId
+          AttributeType: S
+        - AttributeName: patientId
+          AttributeType: S
+        - AttributeName: doctorId
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: appointmentId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: PatientAppointments
+          KeySchema:
+            - AttributeName: patientId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: DoctorAppointments
+          KeySchema:
+            - AttributeName: doctorId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  IdempotencyKeysTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: CareBookIdempotencyKeys
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: idempotencyKey
+          AttributeType: S
+      KeySchema:
+        - AttributeName: idempotencyKey
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  PrescriptionsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ['*']
+            AllowedMethods: [GET, PUT, HEAD]
+            AllowedOrigins: ['*']
+            MaxAge: 3000
+
+  ListDoctors:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: doctors.list
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref DoctorsTable
+      Events:
+        GetDoctors:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /doctors
+            Method: GET
+
+  CreateAppointment:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: appointments.create
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SlotsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref IdempotencyKeysTable
+      Events:
+        PostAppointment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /appointments
+            Method: POST
+
+  UpdateAppointment:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: appointments.updateStatus
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SlotsTable
+      Events:
+        PatchAppointment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /appointments/{appointmentId}/status
+            Method: PATCH
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com/Prod/'
+  PrescriptionsBucketName:
+    Description: Private S3 bucket for prescriptions and ID proofs
+    Value: !Ref PrescriptionsBucket
