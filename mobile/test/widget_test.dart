@@ -122,6 +122,35 @@ void main() {
     expect(find.textContaining('Aayush Prasad'), findsOneWidget);
   });
 
+  testWidgets('Doctor Dashboard confirms BOOKED appointment, unlocks Rx, and completes',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      CareBookApp(repository: CareBookRepository(config: ApiConfig(forceDemoMode: true))),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Doctor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('login-submit-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Doctor Dashboard'), findsOneWidget);
+    expect(find.text('CB-100001'), findsOneWidget);
+    expect(find.textContaining('unlocks after CONFIRMED'), findsOneWidget);
+
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('CONFIRMED'), findsOneWidget);
+    expect(find.text('Upload Rx (PDF/JPG)'), findsOneWidget);
+    expect(find.text('Mark Completed'), findsOneWidget);
+
+    await tester.tap(find.text('Mark Completed'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('COMPLETED'), findsOneWidget);
+  });
+
   test('DemoCareBookApi enforces 5 traps cleanly', () async {
     final demo = DemoCareBookApi();
     final pat1 = await demo.login(email: 'patient01@carebook.com', password: 'CareBook@123');

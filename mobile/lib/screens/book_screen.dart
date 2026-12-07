@@ -637,6 +637,12 @@ class _BookScreenState extends State<BookScreen> {
                     ),
             ),
           ),
+          const SizedBox(height: 8),
+          const Text(
+            'Protected by Idempotency-Key & atomic slot reservation',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11, color: CareBookColors.textMuted),
+          ),
         ],
       ),
     );

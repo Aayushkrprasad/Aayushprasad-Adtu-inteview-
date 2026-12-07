@@ -497,29 +497,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
-              TextButton(
-                key: const Key('toggle-auth-mode-btn'),
-                onPressed: () {
-                  setState(() {
-                    _isSignUp = !_isSignUp;
-                    _error = null;
-                    if (_isSignUp) {
-                      _emailController.clear();
-                      _passwordController.clear();
-                    } else {
-                      _emailController.text = 'patient01@carebook.com';
-                      _passwordController.text = 'CareBook@123';
-                    }
-                  });
-                },
-                child: Text(
-                  _isSignUp
-                      ? 'Already have an account? Login'
-                      : 'New patient? Create an account',
-                ),
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
