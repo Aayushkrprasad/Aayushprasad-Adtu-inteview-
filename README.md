@@ -4,7 +4,7 @@
 **Mobile & Web Client:** Flutter (Android APK + Web preview)  
 **Serverless Backend:** AWS API Gateway + AWS Lambda (Node.js 20) + Amazon DynamoDB + Amazon S3 (deployed via AWS SAM — **zero EC2**)
 
-> **Status & Honesty Note:** All backend Lambda handlers, DynamoDB transactions, S3 pre-signed URL logic, 200-doctor seed generator, local HTTP dev server, Flutter UI, automated tests, and Android release APK build are verified locally. Cloud deployment (`sam deploy`) requires AWS CLI + SAM CLI installation and AWS credentials (`aws configure`) on the machine.
+> **Live AWS Status:** Backend stack `carebook-api` is **deployed live in `ap-south-1`** (`https://dnp82746i3.execute-api.ap-south-1.amazonaws.com/Prod/`), seeded with **200 doctors + 6,000 future slots** in DynamoDB, and verified end-to-end against API Gateway, Lambda, DynamoDB, and private S3 (`carebook-api-prescriptionsbucket-vhighjwswdg8`). Flutter (`mobile/`) defaults to this live AWS API (with an in-app Demo Mode toggle).
 
 ---
 
@@ -105,11 +105,16 @@ Output APK path: `mobile/build/app/outputs/flutter-apk/app-release.apk`.
 
 ---
 
-## Verified vs. Not-Yet-Deployed Checklist
+## Verified & Deployed Status
 
+- **Deployed & Verified Live on AWS (`ap-south-1`):**
+  - CloudFormation Stack: `carebook-api` (`UPDATE_COMPLETE`, zero EC2)
+  - Live API Gateway URL: `https://dnp82746i3.execute-api.ap-south-1.amazonaws.com/Prod/`
+  - DynamoDB Seeded: `200` doctors in `CareBookDoctors` + `6,000` future slots in `CareBookSlots`
+  - Private S3 Bucket: `carebook-api-prescriptionsbucket-vhighjwswdg8` (verified live pre-signed `PUT` + `GET`)
+  - Live E2E Verified: `200 doctors` (10/page), `403 Access Denied`, `201` idempotent booking, `409 "Slot Not Available"`, `200 CONFIRMED`, S3 `PUT`/`GET`, `200 CANCELLED` slot release
 - **Verified Locally:**
-  - `backend`: `npm test` (**12/12 passing** — auth, 200-doctor pagination, idempotency burst, 10-way slot race, `"Slot Not Available"`, `403 Access Denied`, state transitions, 2 MB PDF/JPG boundaries, `HeadObject`, HTTP E2E).
-  - `mobile`: `flutter analyze` (**0 issues**), `flutter test` (**6/6 passing**), Chrome web UI tested across all screens (`screenshot/hour 3/`).
-  - Android APK build (`flutter build apk --release`).
-- **Not Yet Deployed to Live AWS Account (Requires Local AWS CLI/SAM CLI + IAM Credentials):**
-  - `sam deploy` stack creation in AWS CloudFormation, live DynamoDB seeding (`npm run seed`), and live Amazon Cognito User Pool / Google Cloud OAuth `GOOGLE_CLIENT_ID` wiring (currently isolated behind `DEMO_JWT_SECRET` HMAC auth and clearly marked Demo Google picker when `GOOGLE_CLIENT_ID` is unset).
+  - `backend`: `npm test` (**12/12 passing**)
+  - `mobile`: `flutter analyze` (**0 issues**), `flutter test` (**6/6 passing**), `flutter build web --release` (**Built `build\web`**)
+- **Known Limitations:**
+  - Auth uses isolated HMAC-SHA256 JWT (`CareBookUsers`) + Demo Google picker when `GOOGLE_CLIENT_ID` is unset rather than an Amazon Cognito User Pool authorizer.

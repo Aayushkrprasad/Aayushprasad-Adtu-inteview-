@@ -38,9 +38,12 @@
    - *Mistake:* `file_picker` 13.5.0 removed `withData` / `FilePickerResult.files` in favor of `FilePicker.pickFile()` + `PlatformFile.readAsBytes()`. Also, `_submitting = true` stayed active while `AlertDialog` was open, causing `pumpAndSettle()` timeouts in widget tests.
    - *Fix:* Created shared `pickValidatedDocument()` helper using `PlatformFile.readAsBytes()`, and cleared `_submitting = false` before opening the booking confirmation dialog.
 
+6. **DynamoDB `catalog` reserved keyword on real AWS (`backend/src/doctors.js`):**
+   - *Mistake:* `memoryDb.js` allowed `KeyConditionExpression: 'catalog = :k'`, whereas live AWS DynamoDB rejected `catalog` as a reserved keyword (`500`).
+   - *Fix:* Aliased key attribute as `#idxKey = :k` via `ExpressionAttributeNames` in `doctors.js` and verified `200` response against live AWS API Gateway.
+
 ---
 
 ## 3. Known Limitations (Honest Disclosure)
 
-- **Demo Auth vs. Amazon Cognito:** Because AWS CLI / Cognito deployment is not yet run on a live AWS account in this environment, `/auth/login`, `/auth/register`, and `/auth/google` use an isolated HMAC-SHA256 JWT + `CareBookUsers` flow (and a Demo Google picker when `GOOGLE_CLIENT_ID` is unset). Replace `DemoJwtSecret` and attach a Cognito Authorizer in `template.yaml` before production use.
-- **AWS Cloud Deployment Pending:** Backend Lambdas, DynamoDB transactions, and S3 presigning were verified against `memoryDb` + `local-server.js` (`12/12` tests passing), not yet against a deployed AWS CloudFormation stack (`aws` and `sam` CLIs require local installation + `aws configure`).
+- **Demo Auth vs. Amazon Cognito:** `/auth/login`, `/auth/register`, and `/auth/google` use an isolated HMAC-SHA256 JWT (`DemoJwtSecret` configured via `sam deploy`) + `CareBookUsers` DynamoDB table (and a Demo Google picker when `GOOGLE_CLIENT_ID` is unset). Replace with an Amazon Cognito Authorizer in `template.yaml` before production use.
