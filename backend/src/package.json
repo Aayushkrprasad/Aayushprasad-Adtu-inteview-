@@ -2,6 +2,9 @@
   "name": "carebook-lambda-src",
   "version": "1.0.0",
   "private": true,
+  "scripts": {
+    "postinstall": "node -e \"const fs=require('fs'),p=require('path');const walk=d=>{if(!fs.existsSync(d))return;for(const e of fs.readdirSync(d,{withFileTypes:true})){const full=p.join(d,e.name);if(e.isDirectory()){if(e.name==='dist-types'){fs.rmSync(full,{recursive:true,force:true});}else walk(full);}}};walk('node_modules/@aws-sdk');\""
+  },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.800.0",
     "@aws-sdk/client-s3": "^3.800.0",
