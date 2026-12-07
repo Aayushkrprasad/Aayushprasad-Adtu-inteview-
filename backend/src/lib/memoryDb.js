@@ -5,6 +5,7 @@ function clone(obj) {
 }
 
 function getPrimaryKeyName(tableName, env) {
+  if (tableName === (env.USERS_TABLE || 'CareBookUsers')) return 'email';
   if (tableName === env.DOCTORS_TABLE) return 'doctorId';
   if (tableName === env.SLOTS_TABLE) return 'slotId';
   if (tableName === env.APPOINTMENTS_TABLE) return 'appointmentId';
@@ -96,6 +97,7 @@ function applyUpdate(item, updateExpr, names = {}, values = {}) {
 function createMemoryDb({ seed = true, env = process.env } = {}) {
   const tables = new Map();
   const tableNames = [
+    env.USERS_TABLE || 'CareBookUsers',
     env.DOCTORS_TABLE || 'CareBookDoctors',
     env.SLOTS_TABLE || 'CareBookSlots',
     env.APPOINTMENTS_TABLE || 'CareBookAppointments',

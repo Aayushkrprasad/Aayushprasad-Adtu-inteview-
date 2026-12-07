@@ -59,6 +59,8 @@ exports.create = async (event) => {
     const date = (body.date || '').trim();
     const slot = (body.slot || '').trim();
     const reason = (body.reason || '').trim();
+    const rawPayMethod = (body.paymentMethod || 'CASH_AT_CLINIC').trim().toUpperCase();
+    const paymentMethod = rawPayMethod === 'UPI_DEMO' ? 'UPI_DEMO' : 'CASH_AT_CLINIC';
 
     if (!doctorId || !date || !slot || !reason || !idempotencyKeyRaw) {
       return res(400, {
@@ -129,6 +131,10 @@ exports.create = async (event) => {
       doctorName: doctor.name,
       specialty: doctor.specialty,
       fee: doctor.fee,
+      bookingFee: 0,
+      totalAmount: doctor.fee,
+      paymentMethod,
+      paymentStatus: paymentMethod === 'UPI_DEMO' ? 'PAID_DEMO' : 'PAY_AT_CLINIC',
       date,
       slot,
       reason,

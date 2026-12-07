@@ -1,6 +1,7 @@
 const http = require('http');
 const { URL } = require('url');
 
+process.env.USERS_TABLE = process.env.USERS_TABLE || 'CareBookUsers';
 process.env.DOCTORS_TABLE = process.env.DOCTORS_TABLE || 'CareBookDoctors';
 process.env.SLOTS_TABLE = process.env.SLOTS_TABLE || 'CareBookSlots';
 process.env.APPOINTMENTS_TABLE = process.env.APPOINTMENTS_TABLE || 'CareBookAppointments';
@@ -101,6 +102,10 @@ async function routeRequest(req, resStream) {
     };
   } else if (req.method === 'POST' && pathname === '/auth/login') {
     result = await authHandler.login(event);
+  } else if (req.method === 'POST' && pathname === '/auth/register') {
+    result = await authHandler.register(event);
+  } else if (req.method === 'POST' && pathname === '/auth/google') {
+    result = await authHandler.googleLogin(event);
   } else if (req.method === 'GET' && pathname === '/auth/me') {
     result = await authHandler.me(event);
   } else if (req.method === 'GET' && pathname === '/doctors') {

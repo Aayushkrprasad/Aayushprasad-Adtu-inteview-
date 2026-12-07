@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+process.env.USERS_TABLE = 'CareBookUsers';
 process.env.DOCTORS_TABLE = 'CareBookDoctors';
 process.env.SLOTS_TABLE = 'CareBookSlots';
 process.env.APPOINTMENTS_TABLE = 'CareBookAppointments';
@@ -57,6 +58,49 @@ test('Auth: login rejects bad password and verifies server-side role', async () 
   const parsed = JSON.parse(pat.body);
   assert.equal(parsed.user.role, 'patient');
   assert.equal(parsed.user.userId, 'pat-001');
+
+  // Self-registration creates patient role only (ignores client role) and supports login
+  const reg = await authHandler.register(
+    makeEvent({
+      body: {
+        name: 'Ritu Sen',
+        email: 'ritu@carebook.com',
+        phone: '+91 9876543299',
+        password: 'MySecretPassword1',
+        role: 'doctor',
+      },
+    })
+  );
+  assert.equal(reg.statusCode, 201);
+  const regBody = JSON.parse(reg.body);
+  assert.equal(regBody.user.role, 'patient');
+
+  const regDup = await authHandler.register(
+    makeEvent({
+      body: {
+        name: 'Ritu Sen',
+        email: 'ritu@carebook.com',
+        phone: '+91 9876543299',
+        password: 'MySecretPassword1',
+      },
+    })
+  );
+  assert.equal(regDup.statusCode, 409);
+
+  const regLogin = await authHandler.login(
+    makeEvent({ body: { email: 'ritu@carebook.com', password: 'MySecretPassword1' } })
+  );
+  assert.equal(regLogin.statusCode, 200);
+  assert.equal(JSON.parse(regLogin.body).user.name, 'Ritu Sen');
+
+  // Demo Google Sign-In provisions patient role only
+  const gLogin = await authHandler.googleLogin(
+    makeEvent({ body: { email: 'google.user@gmail.com', name: 'Google User' } })
+  );
+  assert.equal(gLogin.statusCode, 200);
+  const gBody = JSON.parse(gLogin.body);
+  assert.equal(gBody.user.role, 'patient');
+  assert.equal(gBody.user.email, 'google.user@gmail.com');
 });
 
 test('Doctors: 200 seeded doctors paginate at 10/page and support search/specialty + slots', async () => {

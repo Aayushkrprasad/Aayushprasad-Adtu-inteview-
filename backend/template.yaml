@@ -16,6 +16,7 @@ Globals:
     MemorySize: 256
     Environment:
       Variables:
+        USERS_TABLE: !Ref UsersTable
         DOCTORS_TABLE: !Ref DoctorsTable
         SLOTS_TABLE: !Ref SlotsTable
         APPOINTMENTS_TABLE: !Ref AppointmentsTable
@@ -32,6 +33,18 @@ Resources:
         AllowMethods: "'GET,POST,PATCH,DELETE,OPTIONS'"
         AllowHeaders: "'Content-Type,Authorization,Idempotency-Key'"
         AllowOrigin: "'*'"
+
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: CareBookUsers
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: email
+          AttributeType: S
+      KeySchema:
+        - AttributeName: email
+          KeyType: HASH
 
   DoctorsTable:
     Type: AWS::DynamoDB::Table
@@ -165,12 +178,47 @@ Resources:
     Properties:
       CodeUri: src/
       Handler: authHandler.login
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref UsersTable
       Events:
         PostLogin:
           Type: Api
           Properties:
             RestApiId: !Ref Api
             Path: /auth/login
+            Method: POST
+
+  AuthRegisterFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: authHandler.register
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+      Events:
+        PostRegister:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /auth/register
+            Method: POST
+
+  AuthGoogleFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: authHandler.googleLogin
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+      Events:
+        PostGoogleLogin:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /auth/google
             Method: POST
 
   AuthMeFunction:
