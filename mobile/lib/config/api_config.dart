@@ -1,5 +1,8 @@
 class ApiConfig {
-  static const String buildApiUrl = String.fromEnvironment('API_URL', defaultValue: '');
+  static const String defaultLiveApiUrl =
+      'https://dnp82746i3.execute-api.ap-south-1.amazonaws.com/Prod';
+  static const String buildApiUrl =
+      String.fromEnvironment('API_URL', defaultValue: defaultLiveApiUrl);
 
   bool useDemoMode;
   String apiBaseUrl;
@@ -16,5 +19,5 @@ class ApiConfig {
     return trimmed;
   }
 
-  String get modeLabel => useDemoMode ? 'DEMO MODE (Local)' : 'LIVE API';
+  String get modeLabel => useDemoMode ? 'DEMO MODE (Local)' : 'LIVE AWS API';
 }

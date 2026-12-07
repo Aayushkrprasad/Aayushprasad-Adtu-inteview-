@@ -26,7 +26,8 @@ exports.list = async (event) => {
 
     const useSpecialtyIndex = Boolean(specialty && specialty.toLowerCase() !== 'all');
     const indexName = useSpecialtyIndex ? 'SpecialtyIndex' : 'CatalogIndex';
-    const keyExpr = useSpecialtyIndex ? 'specialty = :k' : 'catalog = :k';
+    const keyExpr = '#idxKey = :k';
+    const keyNames = { '#idxKey': useSpecialtyIndex ? 'specialty' : 'catalog' };
     const keyVal = useSpecialtyIndex ? specialty : 'DOCTOR';
 
     const items = [];
@@ -38,6 +39,7 @@ exports.list = async (event) => {
         TableName: process.env.DOCTORS_TABLE,
         IndexName: indexName,
         KeyConditionExpression: keyExpr,
+        ExpressionAttributeNames: keyNames,
         ExpressionAttributeValues: { ':k': keyVal },
         ScanIndexForward: true,
         Limit: Math.max(limit * 2, 20),
@@ -81,6 +83,7 @@ exports.list = async (event) => {
           TableName: process.env.DOCTORS_TABLE,
           IndexName: indexName,
           KeyConditionExpression: keyExpr,
+          ExpressionAttributeNames: keyNames,
           ExpressionAttributeValues: { ':k': keyVal },
           Select: 'COUNT',
         })
