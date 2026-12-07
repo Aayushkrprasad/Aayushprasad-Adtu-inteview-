@@ -6,8 +6,8 @@ Parameters:
   DemoJwtSecret:
     Type: String
     NoEcho: true
-    Default: change-me-before-deploy-use-32-chars-min
-    Description: HMAC secret used by isolated demo auth mode (replace with Cognito in production)
+    MinLength: 24
+    Description: Strong >=24-char HMAC secret used by isolated demo auth mode (replace with Cognito in production)
 
 Globals:
   Function:
@@ -43,6 +43,8 @@ Resources:
           AttributeType: S
         - AttributeName: specialty
           AttributeType: S
+        - AttributeName: catalog
+          AttributeType: S
       KeySchema:
         - AttributeName: doctorId
           KeyType: HASH
@@ -50,6 +52,14 @@ Resources:
         - IndexName: SpecialtyIndex
           KeySchema:
             - AttributeName: specialty
+              KeyType: HASH
+            - AttributeName: doctorId
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: CatalogIndex
+          KeySchema:
+            - AttributeName: catalog
               KeyType: HASH
             - AttributeName: doctorId
               KeyType: RANGE
@@ -150,6 +160,32 @@ Resources:
             AllowedOrigins: ['*']
             MaxAge: 3000
 
+  AuthLoginFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: authHandler.login
+      Events:
+        PostLogin:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /auth/login
+            Method: POST
+
+  AuthMeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: authHandler.me
+      Events:
+        GetMe:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /auth/me
+            Method: GET
+
   ListDoctors:
     Type: AWS::Serverless::Function
     Properties:
@@ -166,12 +202,46 @@ Resources:
             Path: /doctors
             Method: GET
 
+  GetDoctor:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: doctors.getOne
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref DoctorsTable
+      Events:
+        GetDoctorById:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /doctors/{doctorId}
+            Method: GET
+
+  GetDoctorSlots:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: doctors.listSlots
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref SlotsTable
+      Events:
+        GetSlots:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /doctors/{doctorId}/slots
+            Method: GET
+
   CreateAppointment:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: src/
       Handler: appointments.create
       Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref DoctorsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref AppointmentsTable
         - DynamoDBCrudPolicy:
@@ -185,6 +255,38 @@ Resources:
             RestApiId: !Ref Api
             Path: /appointments
             Method: POST
+
+  ListMyAppointments:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: appointments.listMine
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref AppointmentsTable
+      Events:
+        GetMine:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /appointments/mine
+            Method: GET
+
+  ListDoctorAppointments:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: appointments.listDoctor
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref AppointmentsTable
+      Events:
+        GetDoctorAppts:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /appointments/doctor
+            Method: GET
 
   UpdateAppointment:
     Type: AWS::Serverless::Function
@@ -203,6 +305,60 @@ Resources:
             RestApiId: !Ref Api
             Path: /appointments/{appointmentId}/status
             Method: PATCH
+
+  CancelAppointment:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: appointments.cancelDelete
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SlotsTable
+      Events:
+        DeleteAppointment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /appointments/{appointmentId}
+            Method: DELETE
+
+  CreatePrescriptionUploadUrl:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: prescriptions.createUploadUrl
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - S3WritePolicy:
+            BucketName: !Ref PrescriptionsBucket
+      Events:
+        PostPrescriptionUrl:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /appointments/{appointmentId}/prescription-upload-url
+            Method: POST
+
+  GetPrescription:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: prescriptions.getPrescription
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref AppointmentsTable
+        - S3ReadPolicy:
+            BucketName: !Ref PrescriptionsBucket
+      Events:
+        GetPrescriptionUrl:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /appointments/{appointmentId}/prescription
+            Method: GET
 
 Outputs:
   ApiUrl:
